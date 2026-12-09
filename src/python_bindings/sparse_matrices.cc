@@ -313,7 +313,12 @@ PYBIND11_MODULE(sparse_matrices, m) {
         .value("PardisoParallelMetis", CatF::OrderingMethod::PardisoParallelMetis)
         ;
     pyCatF.def_readwrite("orderingMethod", &CatF::orderingMethod);
-    pyCatF.def_property("temporalReusePeriod", &CatF::temporalReusePeriod, &CatF::setTemporalReusePeriod);
+    pyCatF.def_property("temporalReuseMaxSeparatorGrowth", &CatF::temporalReuseMaxSeparatorGrowth, &CatF::setTemporalReuseMaxSeparatorGrowth,
+                       "Rebuild when the sum of squared separator sizes exceeds this multiple of the last full rebuild (default 1.10). Use 0 to disable or a finite value >= 1.");
+    pyCatF.def_property("temporalReuseMaxWorkGrowth", &CatF::temporalReuseMaxWorkGrowth, &CatF::setTemporalReuseMaxWorkGrowth,
+                       "Retry with a fresh ordering when estimated factorization work exceeds this multiple of the last full rebuild (default 1.25). Use 0 to disable or a finite value >= 1.");
+    pyCatF.def_property("temporalReusePeriod", &CatF::temporalReusePeriod, &CatF::setTemporalReusePeriod,
+                       "Allow P incremental analyses after each full ordering rebuild, then rebuild on the next call. Every full rebuild restarts the allowance, regardless of its trigger. 0 disables reuse; 1 allows one reuse. Failed ordering calls do not consume the allowance.");
     pyCatF.def_property("use_camd_repair", &CatF::useCAMDRepair, &CatF::setUseCAMDRepair,
                        "Reuse within-separator ordering, appending promoted vertices; refresh CAMD after subtree/full ND. Default false; requires temporal reuse.");
     pyCatF.def_property("temporalReusePromotionDepth", &CatF::temporalReusePromotionDepth, &CatF::setTemporalReusePromotionDepth,
@@ -322,6 +327,10 @@ PYBIND11_MODULE(sparse_matrices, m) {
     pyCatF.def_property_readonly("temporalReuseStatistics", [](const CatF &f) {
         const auto &s = f.temporalReuseStatistics();
         py::dict result;
+        result["growth_rebuild"] = s.growth_rebuild;
+        result["separator_growth"] = s.separator_growth;
+        result["separator_size_squared"] = s.separator_size_squared;
+        result["attempted_promoted_vertices"] = s.attempted_promoted_vertices;
         result["full_rebuild"] = s.full_rebuild;
         result["graph_vertices"] = s.graph_vertices;
         result["recomputed_subtrees"] = s.recomputed_subtrees;
@@ -329,6 +338,11 @@ PYBIND11_MODULE(sparse_matrices, m) {
         result["promoted_vertices"] = s.promoted_vertices;
         result["camd_repaired"] = s.camd_repaired;
         result["nd_seconds"] = s.nd_seconds;
+        const auto &w = f.temporalReuseWorkStatistics();
+        result["work_rebuild"] = w.work_rebuild;
+        result["work_growth"] = w.work_growth;
+        result["estimated_work"] = w.estimated_work;
+        result["rejected_analysis_seconds"] = w.rejected_analysis_seconds;
         return result;
     });
 #endif
